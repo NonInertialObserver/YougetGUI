@@ -1,0 +1,10 @@
+*.mp4
+*.mp3
+*.flv
+*.mkv
+*.avi
+*.webm
+*.m4a
+*.ogg
+*.ts
+**/__pycache__/
