@@ -8,3 +8,4 @@
 *.ogg
 *.ts
 **/__pycache__/
+temp
