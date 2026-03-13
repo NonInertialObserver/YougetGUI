@@ -9,3 +9,5 @@
 *.ts
 **/__pycache__/
 temp
+*.config
+/tempfile
