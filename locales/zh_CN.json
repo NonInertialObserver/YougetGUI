@@ -4,5 +4,28 @@
         "invalid_url": "无效的URL",
         "download_failed": "下载失败"
     },
-    "welcome_message": "欢迎使用You-Get GUI，{username}！"
+    "welcome_message": "欢迎使用You-Get GUI，{username}！",
+    "main_window": {
+        "title": "You-Get GUI",
+        "url_label": "视频URL：",
+        "download_button": "下载",
+        "main_menu": {
+            "settings": "设置",
+            "about": "关于"
+        },
+        "download_status": {
+            "pending": "等待中",
+            "downloading": "下载中...{progress}%",
+            "completed": "已完成",
+            "failed": "下载失败"
+        }
+    },
+    "settings": {
+        "language": "语言",
+        "theme": "主题",
+        "notifications": "通知"
+    },
+    "enter_url": "视频URL",
+    "select_format": "选择格式",
+    "select_quality": "选择质量"
 }

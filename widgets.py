@@ -67,7 +67,7 @@ side=TOP or BOTTOM or LEFT or RIGHT - where to add this widget.'''
 
 class LabelEntryButton(Frame):
     '''a label, entry and button widget'''
-    def __init__(self, master, label_text:str, entry_width:int, button_text:str) -> None:
+    def __init__(self, master, label_text:str, entry_width:int=None, button_text:str=None) -> None:
         super().__init__(master=master)
         self.value = StringVar()
         self.label = Label(self, text=label_text)
@@ -88,7 +88,7 @@ padx=amount - add padding in x direction
 pady=amount - add padding in y direction
 side=TOP or BOTTOM or LEFT or RIGHT - where to add this widget.'''
         self.label.pack(side=LEFT)
-        self.entry.pack(side=LEFT, padx=5)
+        self.entry.pack(side=LEFT, padx=5,fill=X,expand=True)
         self.button.pack(side=LEFT, padx=5)
         super().pack(*args, **kwargs)
 
