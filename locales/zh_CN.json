@@ -7,7 +7,7 @@
     "welcome_message": "欢迎使用You-Get GUI，{username}！",
     "main_window": {
         "title": "You-Get GUI",
-        "url_label": "视频URL：",
+        "url_placeholder": "请输入视频链接...",
         "download_button": "下载",
         "main_menu": {
             "settings": "设置",
