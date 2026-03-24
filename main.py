@@ -12,6 +12,8 @@ import main_window
 
 if __name__ == '__main__':
     app = main_window.MainWindow()
-    app.bind_download(lambda: common.any_download(app.url.get(), output_dir='.', merge=True))
+    class NewProcessBar(common.SimpleProgressBar):
+        ...
+    app.bind_download(lambda: common.any_download(app.url_e.get(), output_dir='.', merge=True))
+    app.pack()
     app.mainloop()
-    # common.any_download(, output_dir='.', merge=True)
