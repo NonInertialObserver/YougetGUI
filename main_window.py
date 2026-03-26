@@ -1,30 +1,29 @@
 # encoding = utf-8
 import re
-
+import logging
+from typing import Literal
 from tkinter import *
 from tkinter.ttk import *
 
 from i18n import I18n
 import widgets
+
 def empty_function():
     raise NotImplementedError("The function is not implemented yet.")
+
 class MainWindow(Tk):
     def __init__(self):
         super().__init__()
         self.title("You-Get GUI")
-        self.geometry("600x330")
+        self.geometry("500x260")
         self.resizable(False, False)
         # self.iconbitmap("assets/icon.ico")
         self.config(bg="#000000")
-        # Create ttk Style after root (Tk) is initialized
         self.style = Style(self)
         self.style.configure("blackf.TFrame", background="#000000")
         self.style.configure("TLabel", background="#000000", foreground="#ffffff")
         self.style.configure("lightf.TFrame", background="#222879")
         self.style.configure("prompt.TLabel", foreground="#8a8a8a")
-        # self.style.configure("TProgressbar", background="#6e6e6e", troughcolor="#202020", 
-        #                      bordercolor="#202020", lightcolor="#6e6e6e", 
-        #                      darkcolor="#202020")
         self.create_widgets()
 
     def create_widgets(self):
@@ -54,15 +53,17 @@ class MainWindow(Tk):
                                   borderwidth=0)
         self.status_f=Frame(self,borderwidth=0, style="blackf.TFrame")
         self.status_processbar=Frame(self.status_f,borderwidth=0,height=5,
-                         width=300,style="lightf.TFrame")
+                         width=0,style="lightf.TFrame")
         self.status_label=Label(self.status_f, font=("Segoe UI", 10), style="prompt.TLabel",
                     text=I18n().get("main_window.download_status.pending"))
 
     def bind_download(self, callback):
         self.url_b.config(command=callback)
+        return callback
+    
 
     def pack(self):
-        self.logo_label.pack(pady=30,side=TOP)
+        self.logo_label.pack(pady=10,side=TOP)
         self.url_e.pack(side=LEFT, fill=X, expand=True,)
         self.url_b.pack(side=RIGHT)
         self.url_f.pack(side=TOP, fill=X)
@@ -71,8 +72,10 @@ class MainWindow(Tk):
         self.status_f.pack(side=BOTTOM, padx=10, pady=(0, 5), fill=X)
         self.main_f.pack(side=BOTTOM, padx=10, fill=X)
         
-    def set_process(self, value:float):
-        self.status_label.config(text=I18n().get("main_window.download_status.downloading").format(progress=int(value*100)))
+    def set_process(self, value:float, piece:str="", speed:str="", received_fraction:str=""):
+        self.status_label.config(text=I18n().get("main_window.download_status.downloading")
+                                 .format(received_fraction=received_fraction, 
+                                         progress="%.2f"%(value*100), piece=piece, speed=speed))
         self.status_processbar.config(width=self.status_f.winfo_width() * value)
 
     def demo_download(self):
@@ -81,9 +84,8 @@ class MainWindow(Tk):
         url_pattern = r'https?://[^\s]+'
         match = re.search(url_pattern, self.url_e.get())
         if not match:
-            print("无效的URL")
+            print("Invalid URL")
             return
-        # Here you would add the logic to call you-get with the provided URL
 
 if __name__ == "__main__":
     app = MainWindow()
