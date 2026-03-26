@@ -21,10 +21,17 @@
             "failed": "下载失败"
         }
     },
-    "settings": {
+    "settings_window": {
+        "title": "设置",
         "language": "语言",
         "theme": "主题",
         "notifications": "通知"
+    },
+    "input_menu": {
+        "copy": "复制",
+        "cut": "剪切",
+        "paste": "粘贴",
+        "select_all": "全选"
     },
     "enter_url": "视频URL",
     "select_format": "选择格式",

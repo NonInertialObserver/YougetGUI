@@ -42,6 +42,7 @@ if __name__ == '__main__':
             self._received = 0.0
             self._pieces_done = 0
             self._last_updated = time.time()
+            self._speed = "0 B/s"
             # self.done_callback = None
 
         def update(self):
@@ -56,9 +57,6 @@ if __name__ == '__main__':
                 # fall back to piece-based progress
                 progress = min(1.0, float(self._pieces_done) / max(1, self.total_pieces))
                 app_queue.add_event(lambda: app.set_process(progress, piece=f"[{self._pieces_done}/{self.total_pieces}]"))
-            
-
-
 
         def format_byte(self, bytes):
             # Simple function to format bytes into a human-readable string
@@ -84,7 +82,6 @@ if __name__ == '__main__':
 
         def done(self):
             is_downloading.clear()
-            # if callable(self.done_callback):
             app_queue.add_event(done_callback)
                 
     common.SimpleProgressBar = NewProcessBar

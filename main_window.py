@@ -59,6 +59,14 @@ class MainWindow(Tk):
 
     def bind_download(self, callback):
         self.url_b.config(command=callback)
+        # Bind Enter/Return to the entry widget so the callback only fires
+        # when the user presses Enter while focused in the URL entry.
+        try:
+            self.url_e.bind("<Return>", lambda e: callback())
+            self.url_e.bind("<KP_Enter>", lambda e: callback())
+        except Exception:
+            # fallback: bind to root Return event but ensure focus is on url_e
+            self.bind("<Return>", lambda e: callback() if self.focus_get() == self.url_e else None)
         return callback
     
 
@@ -80,7 +88,7 @@ class MainWindow(Tk):
 
     def demo_download(self):
         print(f"Downloading from: {self.url_e.get()}")
-        self.set_process()
+        self.set_process(0)
         url_pattern = r'https?://[^\s]+'
         match = re.search(url_pattern, self.url_e.get())
         if not match:
