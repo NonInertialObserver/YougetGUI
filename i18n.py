@@ -14,10 +14,26 @@ class I18n:
     
     def _load_translations(self):
         """加载所有语言包"""
+        # 重新扫描并加载所有 json 文件
+        self.translations = {}
+        if not self.locale_dir.exists():
+            return
         for lang_file in self.locale_dir.glob("*.json"):
             lang = lang_file.stem
-            with open(lang_file, 'r', encoding='utf-8') as f:
-                self.translations[lang] = json.load(f)
+            try:
+                with open(lang_file, 'r', encoding='utf-8') as f:
+                    self.translations[lang] = json.load(f)
+            except Exception:
+                # 忽略单个语言文件的解析错误
+                continue
+
+    def reload(self):
+        """手动重新加载 locales 目录下的语言文件（当文件变化时调用）。"""
+        self._load_translations()
+
+    def available_languages(self):
+        """返回当前可用的语言代码列表（按字母排序）。"""
+        return sorted(list(self.translations.keys()))
     
     def set_language(self, lang: str):
         """切换当前语言"""

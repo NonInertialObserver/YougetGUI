@@ -7,7 +7,8 @@ from tkinter.ttk import *
 
 from i18n import I18n
 import widgets
-
+import settings_window
+import style
 def empty_function():
     raise NotImplementedError("The function is not implemented yet.")
 
@@ -18,21 +19,17 @@ class MainWindow(Tk):
         self.geometry("500x260")
         self.resizable(False, False)
         # self.iconbitmap("assets/icon.ico")
-        self.config(bg="#000000")
-        self.style = Style(self)
-        self.style.configure("blackf.TFrame", background="#000000")
-        self.style.configure("TLabel", background="#000000", foreground="#ffffff")
-        self.style.configure("lightf.TFrame", background="#222879")
-        self.style.configure("prompt.TLabel", foreground="#8a8a8a")
+        style.init_styles(self)
         self.create_widgets()
 
     def create_widgets(self):
+        self.settings_window = settings_window.SettingsWindow(self)
         self.main_menu = Menu(self, borderwidth=0,
                               background="#202020", foreground="#ffffff", 
                               activebackground="#6e6e6e", activeforeground="#ffffff")
         self.config(menu=self.main_menu)
         self.main_menu.add_command(label=I18n().get("main_window.main_menu.settings")
-                                   , command=empty_function)
+                                   , command=self.settings_window.iconify)
         self.main_menu.add_command(label=I18n().get("main_window.main_menu.about")
                                    , command=empty_function)
         self.logo_image_ph=PhotoImage(file="assets/logo.png")

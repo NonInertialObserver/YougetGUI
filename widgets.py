@@ -65,7 +65,8 @@ padx=amount - add padding in x direction
 pady=amount - add padding in y direction
 side=TOP or BOTTOM or LEFT or RIGHT - where to add this widget.'''
         self.label.pack(side=LEFT)
-        self.subwidget.pack(side=LEFT, padx=5)
+        # 让子控件占用剩余水平空间，横向填充并可扩展
+        self.subwidget.pack(side=LEFT, padx=5, fill=X, expand=True)
         super().pack(*args, **kwargs)
 
 class LabelEntryButton(Frame):
@@ -158,10 +159,10 @@ class CheckbtnWidget(Frame):
     '''a checkbutton and subwidget'''
     def __init__(self, master,subwidget:type, check_text:str, widget_width:int) -> None:
         super().__init__(master=master)
-        self.value = StringVar()
+        self.value = StringVar() if subwidget in [Entry] else None
         self.picked = BooleanVar()
         self.check = Checkbutton(self, text=check_text, variable=self.picked)
-        self.entry = subwidget(self, textvariable=self.value, width=widget_width)
+        self.entry = subwidget(self, textvariable=self.value if self.value else None, width=widget_width)
 
     def pack(self, *args, **kwargs) -> None:
         '''Pack a widget in the parent widget. Use as options:
@@ -198,7 +199,7 @@ class FileChooser(Frame):
         self.file_type = file_type
         # self.label = Label(self, text=label_text)
         self.entry = Entry(self, textvariable=self.value)
-        self.button = Button(self, text='...', command=self.pick, width=5)
+        self.button = Button(self, text='...', command=self.pick, width=20)
 
     def pack(self, *args, **kwargs) -> None:
         '''Pack a widget in the parent widget. Use as options:
