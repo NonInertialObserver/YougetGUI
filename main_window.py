@@ -2,6 +2,7 @@
 import re
 import logging
 from typing import Literal
+import tkinter as tk
 from tkinter import *
 from tkinter.ttk import *
 
@@ -28,7 +29,7 @@ class MainWindow(Tk):
         self.settings_window.withdraw()
         self.about_window = about_window.AboutWindow(self)
         self.about_window.withdraw()
-        self.main_menu = Menu(self, borderwidth=0,
+        self.main_menu = tk.Menu(self, borderwidth=0,
                               background="#202020", foreground="#ffffff", 
                               activebackground="#6e6e6e", activeforeground="#ffffff")
         self.config(menu=self.main_menu)
@@ -37,7 +38,7 @@ class MainWindow(Tk):
         self.main_menu.add_command(label=I18n().get("main_window.main_menu.about")
                                    , command=self.about_window.deiconify)
         self.logo_image_ph=PhotoImage(file="assets/logo.png")
-        self.logo_label = Label(self, image=self.logo_image_ph, borderwidth=0)
+        self.logo_label = Label(self, image=self.logo_image_ph, style="Logo.TLabel")
         self.main_f=Frame(self,borderwidth=0,style="blackf.TFrame")
         self.url_f=Frame(self.main_f,borderwidth=0,style="blackf.TFrame")
         self.url_e=widgets.PlaceholderEntry(self.url_f,
@@ -45,13 +46,16 @@ class MainWindow(Tk):
                                             placeholder_color="#444444",
                                             normal_color="#BDBDBD",
                                             placeholder=I18n().get("main_window.url_placeholder"))
-        self.url_e.config(font=("Arial Narrow", 13))
+        self.url_e.config(font=("Arial Narrow", 11))
         self.url_b=widgets.Button(self.url_f, text=I18n().get("main_window.download_button"),
                                   bg_normal="#202020", fg_normal="#ffffff",
                                   bg_hover="#6e6e6e", fg_hover="#ffffff",
                                   bg_press="#9e9e9e", fg_press="#ffffff",
-                                  font=("Segoe UI", 10, "bold"),
-                                  borderwidth=0)
+                                  font=("Arial Narrow", 10, ),
+                                  borderwidth=1,
+                                  height=42,
+                                  highlightthickness=1,
+                                  highlightbackground="#6e6e6e",)
         self.status_f=Frame(self,borderwidth=0, style="blackf.TFrame")
         self.status_processbar=Frame(self.status_f,borderwidth=0,height=5,
                          width=0,style="lightf.TFrame")
@@ -73,8 +77,8 @@ class MainWindow(Tk):
 
     def pack(self):
         self.logo_label.pack(pady=10,side=TOP)
-        self.url_e.pack(side=LEFT, fill=X, expand=True,)
-        self.url_b.pack(side=RIGHT)
+        self.url_e.pack(side=LEFT, fill=X, expand=True,ipady=4)
+        self.url_b.pack(side=RIGHT, fill=Y, pady=1)
         self.url_f.pack(side=TOP, fill=X)
         self.status_processbar.pack(anchor=SW, pady=(0, 2))
         self.status_label.pack(anchor=SW)

@@ -16,6 +16,7 @@ def init_styles(root):
         style = Style(root)
         style.configure("blackf.TFrame", background="#000000")
         style.configure("Dark.TLabel", background="#000000", foreground="#ffffff")
+        style.configure("Logo.TLabel", background="#000000", borderwidth=0, padding=0)
         style.configure("lightf.TFrame", background="#222879")
         style.configure("prompt.TLabel", background="#000000", foreground="#8a8a8a")
         # Notebook dark theme styles

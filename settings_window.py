@@ -260,6 +260,8 @@ class SettingsWindow(Toplevel):
     def deiconify(self):
         """Show the settings window and acquire a local grab so it acts modal."""
         super().deiconify()
+        self.lift()
+        self.focus_force()
         self.load_settings()  # 每次显示时加载最新设置
         try:
             self.grab_set()
@@ -364,11 +366,7 @@ class SettingsWindow(Toplevel):
             logging.info("Failed to load settings, using defaults", exc_info=True)
 
     def close_window(self):
-        try:
-            self.grab_release()
-        except Exception:
-            logging.debug("Failed to release grab on settings window", exc_info=True)
-        self.destroy()
+        self.withdraw()
 
 
 if __name__ == '__main__':

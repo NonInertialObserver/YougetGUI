@@ -1,5 +1,6 @@
 # encoding = utf-8
 from typing import Literal
+import platform
 
 from tkinter import *  # @UnusedWildImport
 import tkinter as tk # When we must use tk
@@ -261,18 +262,33 @@ class PlaceholderEntry(Entry):
         self.fieldbackground = fieldbackground
         self._placeholder_active = False   # 标记当前是否显示 placeholder
 
-        # 获取 ttk 样式管理器, 并定义两种样式(使用颜色值确保唯一性)
-        style = Style(master)
-        self.placeholder_style = f"Placeholder_{placeholder_color}.TEntry"
-        self.normal_style = f"Normal_{normal_color}.TEntry"
-
-        # 配置样式(多次配置不影响, 但为了避免重复, 可以加个类标记)
-        # 这里不判断样式是否存在, 直接配置(简单可靠)
-        style.configure(self.placeholder_style, foreground=placeholder_color, fieldbackground=fieldbackground)
-        style.configure(self.normal_style, foreground=normal_color, fieldbackground=fieldbackground)
-
-        # 调用父类初始化(默认使用 normal 样式)
-        super().__init__(master, style=self.normal_style, **kwargs)
+        if platform.system() == "Windows":
+            # tk.Entry: 颜色在 Windows 下可稳定生效
+            tk.Entry.__init__(self, master,
+                              bg=fieldbackground,
+                              fg=normal_color,
+                              insertbackground=normal_color,
+                              disabledbackground=fieldbackground,
+                              disabledforeground=placeholder_color,
+                              relief=FLAT,
+                              highlightthickness=0,
+                              **kwargs)
+            self.placeholder_style = None
+            self.normal_style = None
+        else:
+            # 非 Windows 继续使用 ttk.Entry
+            style = Style(master)
+            self.placeholder_style = f"Placeholder_{id(self)}.TEntry"
+            self.normal_style = f"Normal_{id(self)}.TEntry"
+            style.configure(self.placeholder_style, foreground=placeholder_color, fieldbackground=fieldbackground)
+            style.configure(self.normal_style, foreground=normal_color, fieldbackground=fieldbackground)
+            style.map(self.placeholder_style,
+                      fieldbackground=[('disabled', fieldbackground), ('!disabled', fieldbackground)],
+                      foreground=[('disabled', placeholder_color), ('!disabled', placeholder_color)])
+            style.map(self.normal_style,
+                      fieldbackground=[('disabled', fieldbackground), ('!disabled', fieldbackground)],
+                      foreground=[('disabled', normal_color), ('!disabled', normal_color)])
+            super().__init__(master, style=self.normal_style, **kwargs)
         # 绑定焦点事件
         self.bind("<FocusIn>", self._on_focus_in)
         self.bind("<FocusOut>", self._on_focus_out)
@@ -314,8 +330,10 @@ class PlaceholderEntry(Entry):
         self.delete(0, END)
         # 插入 placeholder 文字
         self.insert(0, self.placeholder)
-        # 切换为 placeholder 样式
-        self.config(style=self.placeholder_style)
+        if platform.system() == "Windows":
+            self.config(fg=self.placeholder_color)
+        else:
+            self.config(style=self.placeholder_style)
         self._placeholder_active = True
 
     def _remove_placeholder(self):
@@ -325,8 +343,10 @@ class PlaceholderEntry(Entry):
 
         # 删除所有文本(即 placeholder)
         self.delete(0, END)
-        # 切换回正常样式
-        self.config(style=self.normal_style)
+        if platform.system() == "Windows":
+            self.config(fg=self.normal_color)
+        else:
+            self.config(style=self.normal_style)
         self._placeholder_active = False
 
     def _on_focus_in(self, event=None):
@@ -464,11 +484,13 @@ class Button(tk.Frame):
 
         # 先创建内部 Label(注意：此时还未设置 Frame 尺寸)
         self.label = tk.Label(self, text=text, font=font,bg=bg_normal, fg=fg_normal)
-        self.label.place(relx=0.5, rely=0.5, anchor="center")
+        self.label.place(relx=0.5, rely=0.5, anchor="center", relwidth=1.0, relheight=1.0)
 
         # 现在设置 Frame 尺寸(使用父类方法, 避免调用自定义 configure)
         super().config(width=width, height=height)
-        self.propagate(False)   # 固定尺寸, 防止被内容撑开
+        # 固定尺寸, 防止被子控件撑开(Windows 下显式关闭 pack/grid 传播更稳定)
+        self.pack_propagate(False)
+        self.grid_propagate(False)
 
         # 绑定事件
         self.bind("<Enter>", self._on_enter)

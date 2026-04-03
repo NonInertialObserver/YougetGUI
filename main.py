@@ -41,7 +41,7 @@ def load_config():
         dl_opts = config.get("download_options", {})
         # map options to common module variables when applicable
         if "download_captions" in dl_opts:
-            common.caption = bool(dl_opts.get("download_captions", common.caption))
+            common.caption = bool(dl_opts.get("download_captions"))
         # if "merge_video_parts" in dl_opts:
         #     common.merge = bool(dl_opts.get("merge_video_parts", common.merge))
         if "auto_rename" in dl_opts:
