@@ -12,4 +12,7 @@ temp
 *.config
 /tempfile
 /.venv
+.venv
+/.vscode
+.vscode
 config.json
