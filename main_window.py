@@ -1,6 +1,7 @@
 # encoding = utf-8
 import re
 import logging
+import platform
 from typing import Literal
 import tkinter as tk
 from tkinter import *
@@ -46,14 +47,14 @@ class MainWindow(Tk):
                                             placeholder_color="#444444",
                                             normal_color="#BDBDBD",
                                             placeholder=I18n().get("main_window.url_placeholder"))
-        self.url_e.config(font=("Arial Narrow", 11))
+        self.url_e.config(font=("Arial Narrow", 9))
         self.url_b=widgets.Button(self.url_f, text=I18n().get("main_window.download_button"),
                                   bg_normal="#202020", fg_normal="#ffffff",
                                   bg_hover="#6e6e6e", fg_hover="#ffffff",
                                   bg_press="#9e9e9e", fg_press="#ffffff",
                                   font=("Arial Narrow", 10, ),
                                   borderwidth=1,
-                                  height=42,
+                                  height=15,
                                   highlightthickness=1,
                                   highlightbackground="#6e6e6e",)
         self.status_f=Frame(self,borderwidth=0, style="blackf.TFrame")
@@ -78,7 +79,7 @@ class MainWindow(Tk):
     def pack(self):
         self.logo_label.pack(pady=10,side=TOP)
         self.url_e.pack(side=LEFT, fill=X, expand=True,ipady=4)
-        self.url_b.pack(side=RIGHT, fill=Y, pady=1)
+        self.url_b.pack(side=RIGHT, fill=Y, pady=1 if platform.system()=='Windows' else None)
         self.url_f.pack(side=TOP, fill=X)
         self.status_processbar.pack(anchor=SW, pady=(0, 2))
         self.status_label.pack(anchor=SW)

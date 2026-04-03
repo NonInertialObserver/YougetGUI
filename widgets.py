@@ -468,7 +468,8 @@ class Button(tk.Frame):
                  bg_normal="#e1e1e1", bg_hover="#c7c7c7", bg_press="#a0a0a0",
                  fg_normal="#000000", fg_hover="#000000", fg_press="#000000",
                  font=("Segoe UI", 10), borderwidth=1, **kwargs):
-        super().__init__(master, borderwidth=borderwidth, relief=SOLID, **kwargs)
+        super().__init__(master, borderwidth=borderwidth, height=height, 
+                         relief=SOLID, **kwargs)
 
         # 保存参数
         self.command = command
@@ -486,11 +487,11 @@ class Button(tk.Frame):
         self.label = tk.Label(self, text=text, font=font,bg=bg_normal, fg=fg_normal)
         self.label.place(relx=0.5, rely=0.5, anchor="center", relwidth=1.0, relheight=1.0)
 
+        # 固定尺寸, 防止被子控件撑开(Windows 下显式关闭 pack/grid 传播更稳定)
+        self.pack_propagate(0)
+        self.grid_propagate(0)
         # 现在设置 Frame 尺寸(使用父类方法, 避免调用自定义 configure)
         super().config(width=width, height=height)
-        # 固定尺寸, 防止被子控件撑开(Windows 下显式关闭 pack/grid 传播更稳定)
-        self.pack_propagate(False)
-        self.grid_propagate(False)
 
         # 绑定事件
         self.bind("<Enter>", self._on_enter)
@@ -565,6 +566,8 @@ class Button(tk.Frame):
         for key, value in kwargs.items():
             if hasattr(self, key):
                 setattr(self, key, value)
+            else:                # 其他属性直接传递给父类处理
+                super().config(**{key: value})
         # 更新文本(确保 label 已存在)
         if "text" in kwargs and hasattr(self, "label"):
             self.label.config(text=kwargs["text"])

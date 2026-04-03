@@ -3,7 +3,9 @@ import threading
 import time
 import logging
 import json
+import socket
 from pathlib import Path
+from urllib import error as urllib_error
 from tkinter import *
 from tkinter.ttk import *
 
@@ -15,100 +17,215 @@ from i18n import I18n
 from eventqueue import EventQueueForTkinter
 debug = True
 logging.basicConfig(level=logging.DEBUG if debug else logging.INFO,
-                    format='%[(asctime)s] [%(levelname)s] %(message)s')
-def load_config():
+                    format='[%(asctime)s] [%(levelname)s] %(message)s')
+
+DEFAULT_CONFIG = {
+    "download_dir": str(Path("~/downloads/YouGet").expanduser()),
+    "language": "zh_CN",
+    "download_options": {
+        "download_captions": True,
+        "merge_video_parts": True,
+        "download_m3u8_video": False,
+        "auto_rename": True,
+        "ignore_ssl_errors": False,
+        "forced_download": False,
+        "skip_downloaded_video": False,
+        "video_password_power": False,
+        "video_password_value": "",
+        "debug": False,
+    },
+    "proxy_options": {
+        "proxy_power": False,
+        "proxy_type": "Socks5",
+        "proxy_host": "",
+        "proxy_login_power": False,
+        "proxy_login_value": "",
+    },
+}
+
+
+def normalize_config(raw_config: dict) -> dict:
+    config = {
+        "download_dir": DEFAULT_CONFIG["download_dir"],
+        "language": DEFAULT_CONFIG["language"],
+        "download_options": dict(DEFAULT_CONFIG["download_options"]),
+        "proxy_options": dict(DEFAULT_CONFIG["proxy_options"]),
+    }
+    if not isinstance(raw_config, dict):
+        return config
+
+    if "download_dir" in raw_config:
+        config["download_dir"] = str(raw_config.get("download_dir") or DEFAULT_CONFIG["download_dir"])
+    if "language" in raw_config:
+        config["language"] = str(raw_config.get("language") or DEFAULT_CONFIG["language"])
+
+    raw_download_options = raw_config.get("download_options", {})
+    if isinstance(raw_download_options, dict):
+        for key in config["download_options"].keys():
+            if key in raw_download_options:
+                config["download_options"][key] = raw_download_options[key]
+
+    raw_proxy_options = raw_config.get("proxy_options", {})
+    if isinstance(raw_proxy_options, dict):
+        for key in config["proxy_options"].keys():
+            if key in raw_proxy_options:
+                config["proxy_options"][key] = raw_proxy_options[key]
+
+    return config
+
+
+def build_download_kwargs(config: dict) -> dict:
+    config = normalize_config(config)
+    dl_opts = config["download_options"]
+    proxy_opts = config["proxy_options"]
+
+    output_dir = Path(config["download_dir"]).expanduser()
+    kwargs = {
+        "output_dir": output_dir,
+        "merge": bool(dl_opts.get("merge_video_parts", True)),
+        "info_only": False,
+        "json_output": False,
+        "caption": bool(dl_opts.get("download_captions", True)),
+    }
+
+    if bool(dl_opts.get("video_password_power", False)):
+        password = str(dl_opts.get("video_password_value", "")).strip()
+        if password:
+            kwargs["password"] = password
+
+    proxy_power = bool(proxy_opts.get("proxy_power", False))
+    proxy_host = str(proxy_opts.get("proxy_host", "") or "").strip()
+    if proxy_power and proxy_host:
+        proxy_type = str(proxy_opts.get("proxy_type", "Socks5"))
+        login_power = bool(proxy_opts.get("proxy_login_power", False))
+        login_value = str(proxy_opts.get("proxy_login_value", "") or "").strip()
+        scheme = "socks5" if proxy_type.lower().startswith("socks") else "http"
+        if login_power and login_value:
+            kwargs["extractor_proxy"] = f"{scheme}://{login_value}@{proxy_host}"
+        else:
+            kwargs["extractor_proxy"] = f"{scheme}://{proxy_host}"
+
+    return kwargs
+
+
+def apply_common_settings(config: dict):
+    config = normalize_config(config)
+    dl_opts = config["download_options"]
+
+    if "download_captions" in dl_opts:
+        common.caption = bool(dl_opts.get("download_captions"))
+    if "auto_rename" in dl_opts:
+        common.auto_rename = bool(dl_opts.get("auto_rename", common.auto_rename))
+    if "ignore_ssl_errors" in dl_opts:
+        common.insecure = bool(dl_opts.get("ignore_ssl_errors", common.insecure))
+    if "download_m3u8_video" in dl_opts:
+        common.m3u8 = bool(dl_opts.get("download_m3u8_video", common.m3u8))
+    if "forced_download" in dl_opts:
+        common.force = bool(dl_opts.get("forced_download", common.force))
+    if "skip_downloaded_video" in dl_opts:
+        common.skip_existing_file_size_check = bool(
+            dl_opts.get("skip_downloaded_video", common.skip_existing_file_size_check)
+        )
+
+    proxy_opts = config["proxy_options"]
+    proxy_power = bool(proxy_opts.get("proxy_power", False))
+    proxy_host = str(proxy_opts.get("proxy_host", "") or "").strip()
+
+    if not proxy_power or not proxy_host:
+        common.extractor_proxy = None
+        if hasattr(common, "set_http_proxy"):
+            common.set_http_proxy("")
+        return
+
+    proxy_type = str(proxy_opts.get("proxy_type", "Socks5"))
+    login_power = bool(proxy_opts.get("proxy_login_power", False))
+    login_value = str(proxy_opts.get("proxy_login_value", "") or "").strip()
+    use_socks = proxy_type.lower().startswith("socks")
+
+    proxy_auth_host = f"{login_value}@{proxy_host}" if login_power and login_value else proxy_host
+    common.extractor_proxy = f"{'socks5' if use_socks else 'http'}://{proxy_auth_host}"
+
+    try:
+        if use_socks and hasattr(common, "set_socks_proxy"):
+            common.set_socks_proxy(proxy_auth_host)
+        elif hasattr(common, "set_http_proxy"):
+            common.set_http_proxy(proxy_auth_host)
+    except Exception:
+        logging.exception("Failed to apply proxy settings to you_get.common")
+
+    if dl_opts.get("debug"):
+        logging.getLogger().setLevel(logging.DEBUG)
+
+
+def load_config(apply_common: bool = True):
     config_path = Path("config.json")
     if config_path.exists():
         try:
             with open(config_path, "r", encoding="utf-8") as f:
-                config = json.load(f)
+                config = normalize_config(json.load(f))
         except Exception as e:
             logging.error("Failed to load config.json", exc_info=True)
-            return {}
+            config = normalize_config({})
     else:
         logging.info("No config.json found, using defaults")
-        return {}
-    # Apply relevant settings into you_get.common
-    try:
-        # download_dir (store on common so callers can use it)
-        # download_dir = config.get("download_dir")
-        # if download_dir:
-        #     try:
-        #         common.output_dir = str(Path(download_dir).expanduser())
-        #     except Exception:
-        #         common.output_dir = download_dir
-
-        dl_opts = config.get("download_options", {})
-        # map options to common module variables when applicable
-        if "download_captions" in dl_opts:
-            common.caption = bool(dl_opts.get("download_captions"))
-        # if "merge_video_parts" in dl_opts:
-        #     common.merge = bool(dl_opts.get("merge_video_parts", common.merge))
-        if "auto_rename" in dl_opts:
-            common.auto_rename = bool(dl_opts.get("auto_rename", common.auto_rename))
-        if "ignore_ssl_errors" in dl_opts:
-            common.insecure = bool(dl_opts.get("ignore_ssl_errors", common.insecure))
-        if "download_m3u8_video" in dl_opts:
-            common.m3u8 = bool(dl_opts.get("download_m3u8_video", common.m3u8))
-        if "forced_download" in dl_opts:
-            common.force = bool(dl_opts.get("forced_download", common.force))
-        if "skip_downloaded_video" in dl_opts:
-            common.skip_existing_file_size_check = bool(
-                dl_opts.get("skip_downloaded_video", common.skip_existing_file_size_check)
-            )
-
-        # proxy settings
-        proxy_opts = config.get("proxy_options", {})
-        proxy_power = bool(proxy_opts.get("proxy_power", False))
-        proxy_host = proxy_opts.get("proxy_host", "") or ""
-        if proxy_power and proxy_host:
-            proxy_type = proxy_opts.get("proxy_type", "Socks5")
-            login_power = bool(proxy_opts.get("proxy_login_power", False))
-            login_value = proxy_opts.get("proxy_login_value", "") or ""
-            scheme = "socks5" if str(proxy_type).lower().startswith("socks") else "http"
-            if login_power and login_value:
-                proxy_url = f"{scheme}://{login_value}@{proxy_host}"
-            else:
-                proxy_url = f"{scheme}://{proxy_host}"
-            try:
-                common.extractor_proxy = proxy_url
-                try:
-                    if scheme == "http" and hasattr(common, "set_proxy"):
-                        common.set_proxy(proxy_url)
-                    elif scheme == "socks5" and hasattr(common, "set_socks_proxy"):
-                        common.set_socks_proxy(proxy_url)
-                except Exception:
-                    logging.exception("Failed to set  proxy")
-            except Exception:
-                logging.exception("Failed to apply proxy settings to you_get.common")
-
-        # debug flag -> set root logger to DEBUG if requested
-        if dl_opts.get("debug"):
-            logging.getLogger().setLevel(logging.DEBUG)
-    except Exception:
-        logging.exception("Failed while applying config to you_get.common")
+        config = normalize_config({})
+    if apply_common:
+        try:
+            apply_common_settings(config)
+        except Exception:
+            logging.exception("Failed while applying config to you_get.common")
 
     return config
 if __name__ == '__main__':
     app = main_window.MainWindow()
     # load configuration and apply to you_get.common
     cfg = load_config()
-    output_dir = Path(cfg.get("download_dir", "~/downloads/YouGet")).expanduser() if isinstance(cfg, dict) else Path("~/downloads/YouGet").expanduser()
     is_downloading = threading.Event()
     app_queue = EventQueueForTkinter(tk=app, delay_ms=100)
     app_queue()
+
+    def set_status_safe(text: str):
+        app.status_label.config(text=text)
+
+    def finish_download(status_text: str):
+        if is_downloading.is_set():
+            is_downloading.clear()
+        app.url_b.config(state=NORMAL)
+        app.status_label.config(text=status_text)
+
+    def format_error_message(exc: Exception) -> str:
+        failed_prefix = I18n().get("main_window.download_status.failed")
+        if isinstance(exc, socket.timeout):
+            return f"{failed_prefix}：网络超时"
+        if isinstance(exc, urllib_error.HTTPError):
+            return f"{failed_prefix}：HTTP {exc.code}"
+        if isinstance(exc, urllib_error.URLError):
+            reason = getattr(exc, "reason", "网络错误")
+            return f"{failed_prefix}：{reason}"
+        if isinstance(exc, (PermissionError, FileNotFoundError, OSError)):
+            return f"{failed_prefix}：文件系统错误"
+        if isinstance(exc, AssertionError):
+            return f"{failed_prefix}：资源校验失败"
+        return f"{failed_prefix}：{exc.__class__.__name__}"
+
+    def download_worker(url: str):
+        try:
+            runtime_cfg = load_config(apply_common=True)
+            common.any_download(url, **build_download_kwargs(runtime_cfg))
+        except Exception as exc:
+            logging.exception("Download failed for url=%s", url)
+            failed_text = format_error_message(exc)
+            app_queue.add_event(lambda: finish_download(failed_text))
+        else:
+            app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.completed")))
+
     @app.bind_download
     def download_callback():
         if not is_downloading.is_set():
             is_downloading.set()
             app.url_b.config(state=DISABLED)
-            app.status_label.config(text=I18n().get("main_window.download_status.extracting"))
-            threading.Thread(target=lambda: common.any_download(app.url_e.get(), output_dir=output_dir, merge=cfg.get("download_options", {}).get("merge_video_parts", True)),
-                             daemon=True).start()
-            
-    def done_callback():
-        app.url_b.config(state=NORMAL)
-        app.status_label.config(text=I18n().get("main_window.download_status.completed"))
+            set_status_safe(I18n().get("main_window.download_status.extracting"))
+            threading.Thread(target=download_worker, args=(app.url_e.get(),), daemon=True).start()
 
     class NewProcessBar(common.SimpleProgressBar):
         def __init__(self, total_size, total_pieces=1):
@@ -160,8 +277,7 @@ if __name__ == '__main__':
             self._pieces_done = n
 
         def done(self):
-            is_downloading.clear()
-            app_queue.add_event(done_callback)
+            pass
                 
     common.SimpleProgressBar = NewProcessBar
     common.PiecesProgressBar = NewProcessBar
