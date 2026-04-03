@@ -1,4 +1,6 @@
 # encoding = utf-8
+import json
+import logging
 from pathlib import Path
 from tkinter import *
 from tkinter.ttk import *
@@ -8,7 +10,7 @@ import widgets
 
 
 class SettingsWindow(Toplevel):
-    """设置窗口，使用分页（Notebook）布局并复用 `widgets.py` 中的封装控件。
+    """设置窗口,使用分页(Notebook)布局并复用 `widgets.py` 中的封装控件。
 
     Pages:
     - 常规 (下载目录、语言)
@@ -21,8 +23,7 @@ class SettingsWindow(Toplevel):
         self.geometry("520x380")
         self.resizable(False, False)
         self.transient(master)
-        self.grab_set()
-
+        self.protocol("WM_DELETE_WINDOW", self.withdraw)
         # Notebook（分页）
         self.notebook = Notebook(self)
         self.notebook.pack(fill=BOTH, expand=True, padx=12, pady=(12, 6))
@@ -63,80 +64,78 @@ class SettingsWindow(Toplevel):
         self.notebook.add(general_frame, text=I18n().get("settings_window.general_tab"))
 
         # --- 外观页 ---
-        appearance_frame = Frame(self)
-        self.theme_widget = widgets.LabelWidget(appearance_frame, Combobox,
-                                                label_text=I18n().get("settings_window.theme"),
-                                                widget_width=20,
-                                                subwidget_kwargs={
-                                                    "values": ["light", "dark"],
-                                                })
-        try:
-            self.theme_widget.value.set("dark")
-        except Exception:
-            pass
-        self.theme_widget.pack(fill=X, expand=False,)
+        # appearance_frame = Frame(self)
+        # self.theme_widget = widgets.LabelWidget(appearance_frame, Combobox,
+        #                                         label_text=I18n().get("settings_window.theme"),
+        #                                         widget_width=20,
+        #                                         subwidget_kwargs={
+        #                                             "values": ["light", "dark"],
+        #                                         })
+        # try:
+        #     self.theme_widget.value.set("dark")
+        # except Exception:
+        #     pass
+        # self.theme_widget.pack(fill=X, expand=False,)
 
-        self.notebook.add(appearance_frame, text=I18n().get("settings_window.appearance_tab"))
+        # self.notebook.add(appearance_frame, text=I18n().get("settings_window.appearance_tab"))
 
         # --- 下载页 ---
         download_frame = Frame(self)
 
-        # 基本下载选项
-        self.download_captions = widgets.CheckbtnWidget(download_frame, Entry,
-                                                         check_text=I18n().get("settings_window.download_captions"),
-                                                         widget_width=40)
-        self.download_captions.picked.set(True)
+        # 基本下载选项（使用原生 Checkbutton，移除附带的 Entry）
+        self.download_captions_var = BooleanVar(value=True)
+        self.download_captions = Checkbutton(download_frame,
+                            text=I18n().get("settings_window.download_captions"),
+                            variable=self.download_captions_var)
         self.download_captions.pack(side=TOP, fill=X, expand=False, pady=2)
 
-        self.merge_parts = widgets.CheckbtnWidget(download_frame, Entry,
-                                                  check_text=I18n().get("settings_window.merge_video_parts"),
-                                                  widget_width=40)
-        self.merge_parts.picked.set(True)
+        self.merge_parts_var = BooleanVar(value=True)
+        self.merge_parts = Checkbutton(download_frame,
+                           text=I18n().get("settings_window.merge_video_parts"),
+                           variable=self.merge_parts_var)
         self.merge_parts.pack(side=TOP, fill=X, expand=False, pady=2)
 
-        self.download_m3u8 = widgets.CheckbtnWidget(download_frame, Entry,
-                                                     check_text=I18n().get("settings_window.download_m3u8_video"),
-                                                     widget_width=40)
-        self.download_m3u8.picked.set(False)
+        self.download_m3u8_var = BooleanVar(value=False)
+        self.download_m3u8 = Checkbutton(download_frame,
+                         text=I18n().get("settings_window.download_m3u8_video"),
+                         variable=self.download_m3u8_var)
         self.download_m3u8.pack(side=TOP, fill=X, expand=False, pady=2)
 
         # 自动重命名 / 忽略 SSL / 强制下载 / 跳过已存在
-        self.auto_rename_cb = widgets.LabelWidget(download_frame, Combobox,
-                                                  label_text=I18n().get("settings_window.auto_rename"),
-                                                  widget_width=10,
-                                                  subwidget_kwargs={"values": ["True", "False"]})
-        self.auto_rename_cb.value.set("True")
+        # 自动重命名: 只有 True/False，使用 Checkbutton 更合适
+        self.auto_rename_var = BooleanVar(value=True)
+        self.auto_rename_cb = Checkbutton(download_frame,
+                         text=I18n().get("settings_window.auto_rename"),
+                         variable=self.auto_rename_var)
         self.auto_rename_cb.pack(side=TOP, fill=X, expand=False, pady=2)
 
-        self.ignore_ssl = widgets.CheckbtnWidget(download_frame, Entry,
-                                                 check_text=I18n().get("settings_window.ignore_ssl_errors"),
-                                                 widget_width=40)
-        self.ignore_ssl.picked.set(False)
+        self.ignore_ssl_var = BooleanVar(value=False)
+        self.ignore_ssl = Checkbutton(download_frame,
+                          text=I18n().get("settings_window.ignore_ssl_errors"),
+                          variable=self.ignore_ssl_var)
         self.ignore_ssl.pack(side=TOP, fill=X, expand=False, pady=2)
 
-        self.forced_download = widgets.CheckbtnWidget(download_frame, Entry,
-                                                      check_text=I18n().get("settings_window.forced_download"),
-                                                      widget_width=40)
-        self.forced_download.picked.set(False)
+        self.forced_download_var = BooleanVar(value=False)
+        self.forced_download = Checkbutton(download_frame,
+                           text=I18n().get("settings_window.forced_download"),
+                           variable=self.forced_download_var)
         self.forced_download.pack(side=TOP, fill=X, expand=False, pady=2)
 
-        self.skip_downloaded = widgets.CheckbtnWidget(download_frame, Entry,
-                                                      check_text=I18n().get("settings_window.skip_downloaded_video"),
-                                                      widget_width=40)
-        self.skip_downloaded.picked.set(False)
+        self.skip_downloaded_var = BooleanVar(value=False)
+        self.skip_downloaded = Checkbutton(download_frame,
+                          text=I18n().get("settings_window.skip_downloaded_video"),
+                          variable=self.skip_downloaded_var)
         self.skip_downloaded.pack(side=TOP, fill=X, expand=False, pady=2)
 
-        # 密码/格式/itag 支持
-        self.video_password = widgets.CheckbtnWidget(download_frame, Entry,
-                                                     check_text=I18n().get("settings_window.download_video_password_power"),
-                                                     widget_width=40)
-        self.video_password.picked.set(False)
+        # 密码/格式/itag 支持（只有开关，已移除附带的 Entry）
+        self.video_password_var = BooleanVar(value=False)
+        self.video_password = Checkbutton(download_frame,
+                         text=I18n().get("settings_window.download_video_password_power"),
+                         variable=self.video_password_var)
         self.video_password.pack(side=TOP, fill=X, expand=False, pady=2)
 
-        self.debug_mode = widgets.CheckbtnWidget(download_frame, Entry,
-                                                 check_text=I18n().get("settings_window.debug_show"),
-                                                 widget_width=40)
-        self.debug_mode.picked.set(False)
+        self.debug_var = BooleanVar(value=False)
+        self.debug_mode = Checkbutton(download_frame, text=I18n().get("settings_window.debug_show"), variable=self.debug_var)
         self.debug_mode.pack(side=TOP, fill=X, expand=False, pady=2)
 
         self.notebook.add(download_frame, text=I18n().get("settings_window.download_tab") if I18n().get("settings_window.download_tab") else "Download")
@@ -192,7 +191,7 @@ class SettingsWindow(Toplevel):
                 login_enabled = enabled and bool(self.proxy_login.picked.get())
                 self.proxy_login.entry.config(state='normal' if login_enabled else 'disabled')
             except Exception:
-                pass
+                logging.warning("Failed to set proxy controls state", exc_info=True)
 
         def _on_proxy_login_changed():
             # 根据 proxy 和 proxy_login 两个开关决定 login entry 是否可用
@@ -200,7 +199,7 @@ class SettingsWindow(Toplevel):
             try:
                 self.proxy_login.entry.config(state='normal' if login_enabled else 'disabled')
             except Exception:
-                pass
+                logging.warning("Failed to set proxy login entry state", exc_info=True)
 
         _trace_var(self.proxy_power.picked, _set_proxy_controls)
         _trace_var(self.proxy_login.picked, _on_proxy_login_changed)
@@ -258,35 +257,48 @@ class SettingsWindow(Toplevel):
         # 加载当前配置（若有）
         self.load_settings()
 
-    def load_settings(self):
-        # TODO: 从配置文件/应用状态读取并填充控件。本处做最小化实现以避免抛出异常。
-        return
+    def deiconify(self):
+        """Show the settings window and acquire a local grab so it acts modal."""
+        super().deiconify()
+        self.load_settings()  # 每次显示时加载最新设置
+        try:
+            self.grab_set()
+        except Exception:
+            logging.debug("Failed to set grab on settings window", exc_info=True)
+
+    def withdraw(self):
+        """Release any grab and hide the window."""
+        try:
+            self.grab_release()
+        except Exception:
+            logging.debug("Failed to release grab on settings window", exc_info=True)
+        
+        super().withdraw()
 
     def save_settings(self):
-        # 从各封装控件读取值并保存（这里仅打印，后续可写入文件或应用状态）
         download_dir = self._download_dir.get() if hasattr(self, "_download_dir") else None
         language = None
         try:
             language = self.language_widget.value.get()
         except Exception:
-            pass
-        theme = None
-        try:
-            theme = self.theme_widget.value.get()
-        except Exception:
-            pass
+            logging.warning("Failed to get language setting", exc_info=True)
+        # theme = None
+        # try:
+        #     theme = self.theme_widget.value.get()
+        # except Exception:
+        #     pass
         # 收集下载选项
         download_opts = {
-            "download_captions": bool(self.download_captions.picked.get()),
-            "merge_video_parts": bool(self.merge_parts.picked.get()),
-            "download_m3u8_video": bool(self.download_m3u8.picked.get()),
-            "auto_rename": self.auto_rename_cb.value.get(),
-            "ignore_ssl_errors": bool(self.ignore_ssl.picked.get()),
-            "forced_download": bool(self.forced_download.picked.get()),
-            "skip_downloaded_video": bool(self.skip_downloaded.picked.get()),
-            "video_password_power": bool(self.video_password.picked.get()),
-            "video_password_value": self.video_password.value.get() if self.video_password.picked.get() else "",
-            "debug": bool(self.debug_mode.picked.get()),
+            "download_captions": bool(self.download_captions_var.get()),
+            "merge_video_parts": bool(self.merge_parts_var.get()),
+            "download_m3u8_video": bool(self.download_m3u8_var.get()),
+            "auto_rename": bool(self.auto_rename_var.get()),
+            "ignore_ssl_errors": bool(self.ignore_ssl_var.get()),
+            "forced_download": bool(self.forced_download_var.get()),
+            "skip_downloaded_video": bool(self.skip_downloaded_var.get()),
+            "video_password_power": bool(self.video_password_var.get()),
+            "video_password_value": "",
+            "debug": bool(self.debug_var.get()),
         }
 
         # 代理选项
@@ -299,30 +311,63 @@ class SettingsWindow(Toplevel):
         }
 
         # 批量选项
-        batch_opts = {}
-        if hasattr(self, 'batch_power') and hasattr(self, 'batch_parallel') and hasattr(self, 'batch_urls'):
-            batch_opts = {
-                "batch_power": bool(self.batch_power.picked.get()),
-                "parallel": bool(self.batch_parallel.picked.get()),
-                "urls": self.batch_urls.value.get(),
-            }
+        # batch_opts = {}
+        # if hasattr(self, 'batch_power') and hasattr(self, 'batch_parallel') and hasattr(self, 'batch_urls'):
+        #     batch_opts = {
+        #         "batch_power": bool(self.batch_power.picked.get()),
+        #         "parallel": bool(self.batch_parallel.picked.get()),
+        #         "urls": self.batch_urls.value.get(),
+        #     }
 
-        # 简单反馈（开发时可改为持久化）
-        print("Settings saved:", {
-            "download_dir": download_dir,
-            "language": language,
-            "theme": theme,
-            "download_options": download_opts,
-            "proxy_options": proxy_opts,
-            "batch_options": batch_opts,
-        })
+        with open("config.json", "w") as f:
+            json.dump({
+                "download_dir": download_dir,
+                "language": language,
+                # "theme": theme,
+                "download_options": download_opts,
+                "proxy_options": proxy_opts,
+                # "batch_options": batch_opts,
+            }, f, indent=4)
         self.close_window()
+
+    def load_settings(self):
+        try:
+            with open("config.json", "r") as f:
+                config = json.load(f)
+                # 加载下载目录
+                if "download_dir" in config and hasattr(self, "_download_dir"):
+                    self._download_dir.set(config["download_dir"])
+                # 加载语言
+                if "language" in config and hasattr(self, "language_widget"):
+                    self.language_widget.value.set(config["language"])
+                # 加载下载选项
+                download_opts = config.get("download_options", {})
+                if download_opts:
+                    self.download_captions_var.set(download_opts.get("download_captions", True))
+                    self.merge_parts_var.set(download_opts.get("merge_video_parts", True))
+                    self.download_m3u8_var.set(download_opts.get("download_m3u8_video", False))
+                    self.auto_rename_var.set(download_opts.get("auto_rename", True))
+                    self.ignore_ssl_var.set(download_opts.get("ignore_ssl_errors", False))
+                    self.forced_download_var.set(download_opts.get("forced_download", False))
+                    self.skip_downloaded_var.set(download_opts.get("skip_downloaded_video", False))
+                    self.video_password_var.set(download_opts.get("video_password_power", False))
+                    self.debug_var.set(download_opts.get("debug", False))
+                # 加载代理选项
+                proxy_opts = config.get("proxy_options", {})
+                if proxy_opts:
+                    self.proxy_power.picked.set(proxy_opts.get("proxy_power", False))
+                    self.proxy_type.value.set(proxy_opts.get("proxy_type", "Socks5"))
+                    self.proxy_host.value.set(proxy_opts.get("proxy_host", ""))
+                    self.proxy_login.picked.set(proxy_opts.get("proxy_login_power", False))
+                    self.proxy_login.value.set(proxy_opts.get("proxy_login_value", ""))
+        except Exception:
+            logging.info("Failed to load settings, using defaults", exc_info=True)
 
     def close_window(self):
         try:
             self.grab_release()
         except Exception:
-            pass
+            logging.debug("Failed to release grab on settings window", exc_info=True)
         self.destroy()
 
 

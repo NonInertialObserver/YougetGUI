@@ -8,6 +8,7 @@ from tkinter.ttk import *
 from i18n import I18n
 import widgets
 import settings_window
+import about_window
 import style
 def empty_function():
     raise NotImplementedError("The function is not implemented yet.")
@@ -24,14 +25,17 @@ class MainWindow(Tk):
 
     def create_widgets(self):
         self.settings_window = settings_window.SettingsWindow(self)
+        self.settings_window.withdraw()
+        self.about_window = about_window.AboutWindow(self)
+        self.about_window.withdraw()
         self.main_menu = Menu(self, borderwidth=0,
                               background="#202020", foreground="#ffffff", 
                               activebackground="#6e6e6e", activeforeground="#ffffff")
         self.config(menu=self.main_menu)
         self.main_menu.add_command(label=I18n().get("main_window.main_menu.settings")
-                                   , command=self.settings_window.iconify)
+                                   , command=self.settings_window.deiconify)
         self.main_menu.add_command(label=I18n().get("main_window.main_menu.about")
-                                   , command=empty_function)
+                                   , command=self.about_window.deiconify)
         self.logo_image_ph=PhotoImage(file="assets/logo.png")
         self.logo_label = Label(self, image=self.logo_image_ph, borderwidth=0)
         self.main_f=Frame(self,borderwidth=0,style="blackf.TFrame")
@@ -82,7 +86,7 @@ class MainWindow(Tk):
                                  .format(received_fraction=received_fraction, 
                                          progress="%.2f"%(value*100), piece=piece, speed=speed))
         self.status_processbar.config(width=self.status_f.winfo_width() * value)
-
+    
     def demo_download(self):
         print(f"Downloading from: {self.url_e.get()}")
         self.set_process(0)
