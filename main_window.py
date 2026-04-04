@@ -21,7 +21,7 @@ class MainWindow(Tk):
         self.title("You-Get GUI")
         self.geometry("500x260")
         self.resizable(False, False)
-        # self.iconbitmap("assets/icon.ico")
+        self.iconbitmap("assets/icon.ico")
         style.init_styles(self)
         self.create_widgets()
 

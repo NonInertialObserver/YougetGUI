@@ -51,6 +51,7 @@ class AboutWindow(Toplevel):
     def __init__(self, parent,):
         super().__init__(parent)
         self.title(I18n().get("about_window.title"))
+        self.iconbitmap("assets/icon.ico")
         self.geometry("450x450")
         self.resizable(False, False)
         self.protocol("WM_DELETE_WINDOW", self.withdraw)
