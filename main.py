@@ -4,11 +4,93 @@ import time
 import logging
 import json
 import socket
+import sys
+import os
 from pathlib import Path
 from urllib import error as urllib_error
 from tkinter.messagebox import showerror
 from tkinter import *
 from tkinter.ttk import *
+
+
+_STDIO_FALLBACK_BINARIES = []
+_STDERR_DISCARDED = False
+
+
+class _DevNullConsoleStream:
+    """A minimal text stream proxy that exposes a stable .buffer."""
+
+    def __init__(self, binary):
+        self.buffer = binary
+        self.encoding = "utf-8"
+
+    def write(self, data):
+        if isinstance(data, str):
+            data = data.encode("utf-8", errors="ignore")
+        elif not isinstance(data, (bytes, bytearray)):
+            data = str(data).encode("utf-8", errors="ignore")
+        try:
+            self.buffer.write(data)
+        except Exception:
+            return 0
+        return len(data)
+
+    def flush(self):
+        try:
+            self.buffer.flush()
+        except Exception:
+            pass
+
+    def isatty(self):
+        return False
+
+
+def _is_working_stream(stream) -> bool:
+    if stream is None or getattr(stream, "closed", False):
+        return False
+    try:
+        stream.write("")
+        stream.flush()
+    except Exception:
+        return False
+    return True
+
+
+def _usable_buffered_stream(*candidates):
+    for stream in candidates:
+        if stream is None:
+            continue
+        if hasattr(stream, "buffer") and _is_working_stream(stream):
+            return stream
+    return None
+
+
+def _make_devnull_text_stream():
+    binary = open(os.devnull, "wb", buffering=0)
+    _STDIO_FALLBACK_BINARIES.append(binary)
+    return _DevNullConsoleStream(binary)
+
+
+def ensure_stdio_for_headless_parent_console():
+    """Discard stdio output when parent console stream is unavailable."""
+    global _STDERR_DISCARDED
+
+    stdout = _usable_buffered_stream(sys.stdout, getattr(sys, "__stdout__", None))
+    if stdout is None:
+        sys.stdout = _make_devnull_text_stream()
+    else:
+        sys.stdout = stdout
+
+    stderr = _usable_buffered_stream(sys.stderr, getattr(sys, "__stderr__", None))
+    if stderr is None:
+        sys.stderr = _make_devnull_text_stream()
+        _STDERR_DISCARDED = True
+    else:
+        sys.stderr = stderr
+        _STDERR_DISCARDED = False
+
+
+ensure_stdio_for_headless_parent_console()
 
 from you_get import common
 
@@ -35,12 +117,12 @@ def setup_logging() -> Path:
     file_handler.setLevel(level)
     file_handler.setFormatter(logging.Formatter(log_format))
 
-    console_handler = logging.StreamHandler()
-    console_handler.setLevel(level)
-    console_handler.setFormatter(logging.Formatter(log_format))
-
     root_logger.addHandler(file_handler)
-    root_logger.addHandler(console_handler)
+    if not _STDERR_DISCARDED:
+        console_handler = logging.StreamHandler()
+        console_handler.setLevel(level)
+        console_handler.setFormatter(logging.Formatter(log_format))
+        root_logger.addHandler(console_handler)
 
     return log_path
 

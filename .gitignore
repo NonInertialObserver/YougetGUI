@@ -17,3 +17,5 @@ temp
 .vscode
 config.json
 *.log
+/build
+/dist

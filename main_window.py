@@ -1,8 +1,6 @@
 # encoding = utf-8
 import re
-import logging
 import platform
-from typing import Literal
 import tkinter as tk
 from tkinter import *
 from tkinter.ttk import *
@@ -19,26 +17,34 @@ class MainWindow(Tk):
     def __init__(self):
         super().__init__()
         self.title("You-Get GUI")
-        self.geometry("500x260")
+        self.geometry("500x280")
         self.resizable(False, False)
         self.iconbitmap("assets/icon.ico")
+        self.settings_window = None
+        self.about_window = None
         style.init_styles(self)
         self.create_widgets()
 
     def create_widgets(self):
-        self.settings_window = settings_window.SettingsWindow(self)
-        self.settings_window.withdraw()
-        self.about_window = about_window.AboutWindow(self)
-        self.about_window.withdraw()
-        self.main_menu = tk.Menu(self, borderwidth=0,
-                              background="#202020", foreground="#ffffff", 
-                              activebackground="#6e6e6e", activeforeground="#ffffff")
+        self.main_menu = tk.Menu(
+            self,
+            borderwidth=0,
+            background="#202020",
+            foreground="#ffffff",
+            activebackground="#6e6e6e",
+            activeforeground="#ffffff",
+        )
         self.config(menu=self.main_menu)
-        self.main_menu.add_command(label=I18n().get("main_window.main_menu.settings")
-                                   , command=self.settings_window.deiconify)
-        self.main_menu.add_command(label=I18n().get("main_window.main_menu.about")
-                                   , command=self.about_window.deiconify)
-        self.logo_image_ph=PhotoImage(file="assets/logo.png")
+        self.main_menu.add_command(
+            label=I18n().get("main_window.main_menu.settings"),
+            command=self.show_settings_window,
+        )
+        self.main_menu.add_command(
+            label=I18n().get("main_window.main_menu.about"),
+            command=self.show_about_window,
+        )
+
+        self.logo_image_ph = PhotoImage(file="assets/logo.png")
         self.logo_label = Label(self, image=self.logo_image_ph, style="Logo.TLabel")
         self.main_f=Frame(self,borderwidth=0,style="blackf.TFrame")
         self.url_f=Frame(self.main_f,borderwidth=0,style="blackf.TFrame")
@@ -76,6 +82,20 @@ class MainWindow(Tk):
         return callback
     
 
+    def show_settings_window(self):
+        if self.settings_window is None or not self.settings_window.winfo_exists():
+            self.settings_window = settings_window.SettingsWindow(self)
+        self.settings_window.deiconify()
+        self.settings_window.lift()
+        self.settings_window.focus_force()
+
+    def show_about_window(self):
+        if self.about_window is None or not self.about_window.winfo_exists():
+            self.about_window = about_window.AboutWindow(self)
+        self.about_window.deiconify()
+        self.about_window.lift()
+        self.about_window.focus_force()
+        
     def pack(self):
         self.logo_label.pack(pady=10,side=TOP)
         self.url_e.pack(side=LEFT, fill=X, expand=True,ipady=4)

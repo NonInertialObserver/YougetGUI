@@ -1,5 +1,6 @@
-
 import platform
+import threading
+import subprocess
 from tkinter import *
 from tkinter.ttk import *
 
@@ -31,10 +32,20 @@ version_text = '''
     %s
 '''
 def get_ffmpeg_version():
-    import subprocess
     try:
-        result = subprocess.run(['ffmpeg', '-version'], stdout=subprocess.PIPE, 
-                                stderr=subprocess.PIPE, text=True)
+        run_kwargs = {
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+        }
+        if platform.system() == "Windows":
+            run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = 0
+            run_kwargs["startupinfo"] = startupinfo
+
+        result = subprocess.run(['ffmpeg', '-version'], **run_kwargs)
         if result.returncode == 0:
             first_line = result.stdout.splitlines()[0]
             version_info = first_line.split(' ')[2]  # e.g., "4.4.1"
@@ -56,12 +67,31 @@ class AboutWindow(Toplevel):
         self.resizable(False, False)
         self.protocol("WM_DELETE_WINDOW", self.withdraw)
 
-        label = Label(self, text=version_text % (gui_version, you_get_version,
-                                                 get_ffmpeg_version(), get_python_version(),
-                                                 platform.platform(), platform.version()) 
-                                                 + '\n' + text,
-                                                 font=("Arial Mono", 9), justify=LEFT)
-        label.pack(expand=True)
+        self._ffmpeg_version = "Detecting..."
+        self._label = Label(self, text=self._build_text(),
+                            font=("Arial Mono", 9), justify=LEFT)
+        self._label.pack(expand=True)
+        threading.Thread(target=self._load_ffmpeg_version, daemon=True).start()
+
+    def _build_text(self):
+        return version_text % (
+            gui_version,
+            you_get_version,
+            self._ffmpeg_version,
+            get_python_version(),
+            platform.platform(),
+            platform.version(),
+        ) + '\n' + text
+
+    def _load_ffmpeg_version(self):
+        ffmpeg_version = get_ffmpeg_version()
+        self.after(0, lambda: self._apply_ffmpeg_version(ffmpeg_version))
+
+    def _apply_ffmpeg_version(self, ffmpeg_version):
+        if not self.winfo_exists():
+            return
+        self._ffmpeg_version = ffmpeg_version
+        self._label.config(text=self._build_text())
     
 if __name__ == "__main__":
     root = Tk()
