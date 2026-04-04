@@ -5,12 +5,23 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 
 class I18n:
+    _instance: Optional["I18n"] = None
+
+    def __new__(cls, *args, **kwargs):
+        # Keep a shared i18n state so repeated I18n() calls use the same language.
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
     def __init__(self, locale_dir: str = "locales", default_lang: str = "zh_CN"):
+        if getattr(self, "_initialized", False):
+            return
         self.locale_dir = Path(locale_dir)
         self.default_lang = default_lang
         self.current_lang = default_lang
         self.translations: Dict[str, Any] = {}
         self._load_translations()
+        self._initialized = True
     
     def _load_translations(self):
         """加载所有语言包"""

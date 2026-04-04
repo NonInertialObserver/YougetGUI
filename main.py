@@ -205,9 +205,17 @@ def load_config(apply_common: bool = True):
     return config
 if __name__ == '__main__':
     logging.info("Application logging initialized: %s", LOG_FILE_PATH.resolve())
-    app = main_window.MainWindow()
     # load configuration and apply to you_get.common
     cfg = load_config()
+    i18n = I18n()
+    language = str(cfg.get("language") or DEFAULT_CONFIG["language"])
+    try:
+        i18n.set_language(language)
+    except ValueError:
+        logging.warning("Unsupported language in config: %s, fallback to %s", language, i18n.default_lang)
+        i18n.set_language(i18n.default_lang)
+
+    app = main_window.MainWindow()
     is_downloading = threading.Event()
     app_queue = EventQueueForTkinter(tk=app, delay_ms=100)
     app_queue()
