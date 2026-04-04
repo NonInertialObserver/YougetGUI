@@ -8,6 +8,7 @@
 ![GitHub commit activity](https://img.shields.io/github/commit-activity/t/NonInertialObserver/YougetGUI)
 ----->
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/NonInertialObserver/YougetGUI/total)
+
 YougetGUI 是一个基于 Tkinter 的 [you-get](https://github.com/soimort/you-get) 图形界面工具，目标是用更直观的方式完成视频下载。
 
 
@@ -24,6 +25,7 @@ YougetGUI 是一个基于 Tkinter 的 [you-get](https://github.com/soimort/you-g
 最低
 - Python 3.8+
 - Windows 7 and above
+  
 推荐
 - Python 3.11+
 - Windows 10 and above
