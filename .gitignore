@@ -16,3 +16,4 @@ temp
 /.vscode
 .vscode
 config.json
+*.log

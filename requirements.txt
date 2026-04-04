@@ -1,3 +1,2 @@
 you-get
 pysocks
-pillow

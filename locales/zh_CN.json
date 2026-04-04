@@ -1,10 +1,11 @@
 {
     "errors": {
+        "error_prompt": "发生异常, 请检查输入的URL是否正确,或者稍后再试。\n如果问题仍然存在, 请将以下错误信息及软件目录下.log文件发送给开发者以帮助改进软件:\n\n{error_message}",
         "not_found": "未找到资源",
         "invalid_url": "无效的URL",
         "download_failed": "下载失败"
     },
-    "welcome_message": "欢迎使用You-Get GUI，{username}！",
+    "welcome_message": "欢迎使用You-Get GUI, {username}! ",
     "main_window": {
         "title": "You-Get GUI",
         "url_placeholder": "请输入视频链接...",

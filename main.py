@@ -6,6 +6,7 @@ import json
 import socket
 from pathlib import Path
 from urllib import error as urllib_error
+from tkinter.messagebox import showerror
 from tkinter import *
 from tkinter.ttk import *
 
@@ -16,8 +17,34 @@ import main_window
 from i18n import I18n
 from eventqueue import EventQueueForTkinter
 debug = True
-logging.basicConfig(level=logging.DEBUG if debug else logging.INFO,
-                    format='[%(asctime)s] [%(levelname)s] %(message)s')
+
+
+def setup_logging() -> Path:
+    """Configure root logging to console and a reset-on-start .log file."""
+    log_path = Path(".log")
+    level = logging.DEBUG if debug else logging.INFO
+    log_format = '[%(asctime)s] [%(levelname)s] %(message)s'
+
+    root_logger = logging.getLogger()
+    root_logger.setLevel(level)
+    # Clear inherited/default handlers to avoid duplicate logs when re-run.
+    root_logger.handlers.clear()
+
+    file_handler = logging.FileHandler(log_path, mode="w", encoding="utf-8")
+    file_handler.setLevel(level)
+    file_handler.setFormatter(logging.Formatter(log_format))
+
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(level)
+    console_handler.setFormatter(logging.Formatter(log_format))
+
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(console_handler)
+
+    return log_path
+
+
+LOG_FILE_PATH = setup_logging()
 
 DEFAULT_CONFIG = {
     "download_dir": str(Path("~/downloads/YouGet").expanduser()),
@@ -177,6 +204,7 @@ def load_config(apply_common: bool = True):
 
     return config
 if __name__ == '__main__':
+    logging.info("Application logging initialized: %s", LOG_FILE_PATH.resolve())
     app = main_window.MainWindow()
     # load configuration and apply to you_get.common
     cfg = load_config()
@@ -208,14 +236,29 @@ if __name__ == '__main__':
             return f"{failed_prefix}：资源校验失败"
         return f"{failed_prefix}：{exc.__class__.__name__}"
 
+    def format_system_exit_message(exc: SystemExit) -> str:
+        failed_prefix = I18n().get("main_window.download_status.failed")
+        code = getattr(exc, "code", None)
+        if code in (None, 0):
+            return f"{failed_prefix}：任务已终止"
+        return f"{failed_prefix}：任务异常终止（exit={code}）"
+
     def download_worker(url: str):
         try:
             runtime_cfg = load_config(apply_common=True)
             common.any_download(url, **build_download_kwargs(runtime_cfg))
+        except SystemExit as exc:
+            # you-get 内部会通过 log.wtf() 调用 sys.exit()；在线程中需要显式拦截
+            # 以避免线程异常退出且界面状态无法恢复。
+            logging.exception("Download aborted by SystemExit for url=%s", url)
+            failed_text = format_system_exit_message(exc)
+            app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.failed")))
+            app_queue.add_event(showerror, I18n().get("errors.error_prompt").format(error_message=failed_text))
         except Exception as exc:
             logging.exception("Download failed for url=%s", url)
             failed_text = format_error_message(exc)
-            app_queue.add_event(lambda: finish_download(failed_text))
+            app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.failed")))
+            app_queue.add_event(showerror, I18n().get("errors.error_prompt").format(error_message=failed_text))
         else:
             app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.completed")))
 

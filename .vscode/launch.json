@@ -11,7 +11,7 @@
             "program": "${file}",
             "console": "integratedTerminal",
             "justMyCode": false,
-            "python": "${workspaceFolder}/.venv/bin/python3"
+            "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
         }
     ]
 }
