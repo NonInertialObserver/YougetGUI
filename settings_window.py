@@ -61,6 +61,15 @@ class SettingsWindow(Toplevel):
             pass
         self.language_widget.pack(side=TOP, fill=X, expand=False,)
 
+        # 下载完成后自动打开下载目录（默认）
+        self.open_dir_after_finish_var = BooleanVar(value=True)
+        self.open_dir_after_finish_cb = Checkbutton(
+            general_frame,
+            text=I18n().get("settings_window.open_dir_after_finish"),
+            variable=self.open_dir_after_finish_var,
+        )
+        self.open_dir_after_finish_cb.pack(side=TOP, fill=X, expand=False, pady=2)
+
         self.notebook.add(general_frame, text=I18n().get("settings_window.general_tab"))
 
         # --- 外观页 ---
@@ -300,6 +309,7 @@ class SettingsWindow(Toplevel):
             "skip_downloaded_video": bool(self.skip_downloaded_var.get()),
             "video_password_power": bool(self.video_password_var.get()),
             "video_password_value": "",
+            "open_dir_after_finish": bool(self.open_dir_after_finish_var.get()),
             "debug": bool(self.debug_var.get()),
         }
 
@@ -353,6 +363,7 @@ class SettingsWindow(Toplevel):
                     self.forced_download_var.set(download_opts.get("forced_download", False))
                     self.skip_downloaded_var.set(download_opts.get("skip_downloaded_video", False))
                     self.video_password_var.set(download_opts.get("video_password_power", False))
+                    self.open_dir_after_finish_var.set(download_opts.get("open_dir_after_finish", False))
                     self.debug_var.set(download_opts.get("debug", False))
                 # 加载代理选项
                 proxy_opts = config.get("proxy_options", {})

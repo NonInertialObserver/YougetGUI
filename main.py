@@ -14,6 +14,7 @@ from you_get import common
 
 # import widgets
 import main_window
+import multiplatform
 from i18n import I18n
 from eventqueue import EventQueueForTkinter
 debug = True
@@ -59,6 +60,7 @@ DEFAULT_CONFIG = {
         "skip_downloaded_video": False,
         "video_password_power": False,
         "video_password_value": "",
+        "open_dir_after_finish": True,
         "debug": False,
     },
     "proxy_options": {
@@ -229,6 +231,17 @@ if __name__ == '__main__':
         app.url_b.config(state=NORMAL)
         app.status_label.config(text=status_text)
 
+    def open_download_dir_if_needed(config: dict):
+        cfg = normalize_config(config)
+        if not bool(cfg["download_options"].get("open_dir_after_finish", False)):
+            return
+        try:
+            folder = Path(cfg["download_dir"]).expanduser()
+            folder.mkdir(parents=True, exist_ok=True)
+            multiplatform.open_folder(str(folder))
+        except Exception:
+            logging.exception("Failed to open download folder")
+
     def format_error_message(exc: Exception) -> str:
         failed_prefix = I18n().get("main_window.download_status.failed")
         if isinstance(exc, socket.timeout):
@@ -268,6 +281,7 @@ if __name__ == '__main__':
             app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.failed")))
             app_queue.add_event(showerror, I18n().get("errors.error_prompt").format(error_message=failed_text))
         else:
+            open_download_dir_if_needed(runtime_cfg)
             app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.completed")))
 
     @app.bind_download

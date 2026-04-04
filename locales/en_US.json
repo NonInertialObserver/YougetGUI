@@ -29,6 +29,7 @@
 		"theme": "Theme",
 		"notifications": "Notifications",
 		"download_directory": "Download directory",
+		"open_dir_after_finish": "Open folder when finished",
 		"general_tab": "General",
 		"appearance_tab": "Appearance",
 		"notifications_tab": "Notifications",

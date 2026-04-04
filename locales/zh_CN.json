@@ -28,6 +28,7 @@
         "theme": "主题",
         "notifications": "通知",
         "download_directory": "下载目录",
+        "open_dir_after_finish": "完成后打开目录",
         "general_tab": "常规",
         "appearance_tab": "外观",
             "notifications_tab": "通知",
