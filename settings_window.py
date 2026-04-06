@@ -1,11 +1,11 @@
 # encoding = utf-8
 import json
 import logging
-from pathlib import Path
 from tkinter import *
 from tkinter.ttk import *
 
 from i18n import I18n
+import multiplatform
 import widgets
 
 
@@ -33,7 +33,7 @@ class SettingsWindow(Toplevel):
         general_frame = Frame(self)
 
         # 下载目录: 使用 widgets.FileChooser（封装控件）
-        default_path = str(Path("~/downloads/YouGet").expanduser())
+        default_path = str(multiplatform.get_default_download_dir())
         # 注意: widgets.LabelWidget 会自动将自己的 StringVar 作为 subwidget 的 textvariable
         # 因此不要在 subwidget_kwargs 中再次传入 textvariable，避免重复参数错误。
         self.download_dir_widget = widgets.LabelWidget(general_frame, widgets.FileChooser,

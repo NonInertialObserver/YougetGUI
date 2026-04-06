@@ -4,6 +4,7 @@ import time
 import logging
 import json
 import socket
+import re
 import sys
 import os
 from pathlib import Path
@@ -102,6 +103,58 @@ from eventqueue import EventQueueForTkinter
 debug = True
 
 
+class MergedProgressEventQueueForTkinter(EventQueueForTkinter):
+    """Coalesce frequent progress updates to keep only the latest snapshot."""
+
+    def __init__(self, tk, progress_callback, delay_ms=100):
+        super().__init__(tk=tk, delay_ms=delay_ms)
+        self._progress_callback = progress_callback
+        self._progress_lock = threading.Lock()
+        self._progress_latest = None
+        self._progress_flush_queued = False
+
+    def add_progress_event(self, value: float, piece: str = "", speed: str = "", received_fraction: str = ""):
+        payload = {
+            "value": float(value),
+            "piece": piece,
+            "speed": speed,
+            "received_fraction": received_fraction,
+        }
+        should_schedule_flush = False
+        with self._progress_lock:
+            self._progress_latest = payload
+            if not self._progress_flush_queued:
+                self._progress_flush_queued = True
+                should_schedule_flush = True
+
+        if should_schedule_flush:
+            super().add_event(self._flush_progress_event)
+
+    def _flush_progress_event(self):
+        payload = None
+        with self._progress_lock:
+            payload = self._progress_latest
+            self._progress_latest = None
+            self._progress_flush_queued = False
+
+        if payload is None:
+            return
+
+        self._progress_callback(
+            payload["value"],
+            piece=payload["piece"],
+            speed=payload["speed"],
+            received_fraction=payload["received_fraction"],
+        )
+
+        with self._progress_lock:
+            has_new_payload = self._progress_latest is not None
+            if has_new_payload and not self._progress_flush_queued:
+                self._progress_flush_queued = True
+        if has_new_payload:
+            super().add_event(self._flush_progress_event)
+
+
 def setup_logging() -> Path:
     """Configure root logging to console and a reset-on-start .log file."""
     log_path = Path(".log")
@@ -130,7 +183,7 @@ def setup_logging() -> Path:
 LOG_FILE_PATH = setup_logging()
 
 DEFAULT_CONFIG = {
-    "download_dir": str(Path("~/downloads/YouGet").expanduser()),
+    "download_dir": str(multiplatform.get_default_download_dir()),
     "language": "zh_CN",
     "download_options": {
         "download_captions": True,
@@ -153,6 +206,34 @@ DEFAULT_CONFIG = {
         "proxy_login_value": "",
     },
 }
+
+
+_PROXY_ENDPOINT_RE = re.compile(
+    r"^\s*(?:(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*)://)?(?P<authority>[^\s/?#]+)"
+)
+
+
+def normalize_proxy_endpoint(proxy_input: str, fallback_scheme: str) -> tuple[str, str]:
+    """Normalize user proxy input into (scheme, authority_without_scheme)."""
+    raw = str(proxy_input or "").strip()
+    if not raw:
+        return fallback_scheme, ""
+
+    match = _PROXY_ENDPOINT_RE.match(raw)
+    if not match:
+        return fallback_scheme, raw
+
+    detected_scheme = (match.group("scheme") or "").lower()
+    authority = (match.group("authority") or "").lstrip("/")
+
+    if detected_scheme.startswith("socks"):
+        scheme = "socks5"
+    elif detected_scheme:
+        scheme = "http"
+    else:
+        scheme = fallback_scheme
+
+    return scheme, authority
 
 
 def normalize_config(raw_config: dict) -> dict:
@@ -210,11 +291,12 @@ def build_download_kwargs(config: dict) -> dict:
         proxy_type = str(proxy_opts.get("proxy_type", "Socks5"))
         login_power = bool(proxy_opts.get("proxy_login_power", False))
         login_value = str(proxy_opts.get("proxy_login_value", "") or "").strip()
-        scheme = "socks5" if proxy_type.lower().startswith("socks") else "http"
+        fallback_scheme = "socks5" if proxy_type.lower().startswith("socks") else "http"
+        scheme, proxy_auth_host = normalize_proxy_endpoint(proxy_host, fallback_scheme)
         if login_power and login_value:
-            kwargs["extractor_proxy"] = f"{scheme}://{login_value}@{proxy_host}"
-        else:
-            kwargs["extractor_proxy"] = f"{scheme}://{proxy_host}"
+            if "@" not in proxy_auth_host:
+                proxy_auth_host = f"{login_value}@{proxy_auth_host}"
+        kwargs["extractor_proxy"] = f"{scheme}://{proxy_auth_host}"
 
     return kwargs
 
@@ -253,8 +335,13 @@ def apply_common_settings(config: dict):
     login_value = str(proxy_opts.get("proxy_login_value", "") or "").strip()
     use_socks = proxy_type.lower().startswith("socks")
 
-    proxy_auth_host = f"{login_value}@{proxy_host}" if login_power and login_value else proxy_host
-    common.extractor_proxy = f"{'socks5' if use_socks else 'http'}://{proxy_auth_host}"
+    fallback_scheme = "socks5" if use_socks else "http"
+    scheme, proxy_auth_host = normalize_proxy_endpoint(proxy_host, fallback_scheme)
+    if login_power and login_value and "@" not in proxy_auth_host:
+        proxy_auth_host = f"{login_value}@{proxy_auth_host}"
+
+    use_socks = scheme.startswith("socks")
+    common.extractor_proxy = f"{scheme}://{proxy_auth_host}"
 
     try:
         if use_socks and hasattr(common, "set_socks_proxy"):
@@ -301,7 +388,7 @@ if __name__ == '__main__':
 
     app = main_window.MainWindow()
     is_downloading = threading.Event()
-    app_queue = EventQueueForTkinter(tk=app, delay_ms=100)
+    app_queue = MergedProgressEventQueueForTkinter(tk=app, progress_callback=app.set_process, delay_ms=100)
     app_queue()
 
     def set_status_safe(text: str):
@@ -363,8 +450,8 @@ if __name__ == '__main__':
             app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.failed")))
             app_queue.add_event(showerror, I18n().get("errors.error_prompt").format(error_message=failed_text))
         else:
-            open_download_dir_if_needed(runtime_cfg)
             app_queue.add_event(lambda: finish_download(I18n().get("main_window.download_status.completed")))
+            open_download_dir_if_needed(runtime_cfg)
 
     @app.bind_download
     def download_callback():
@@ -394,12 +481,16 @@ if __name__ == '__main__':
             if self.total_size and self.total_size > 0:
                 progress = min(1.0, float(self._received) / float(self.total_size))
                 received_fraction = f"({self.format_byte(self._received)}/{self.format_byte(self.total_size)})" if self.total_size else ""
-                app_queue.add_event(lambda: app.set_process(progress, piece=f"[{self._pieces_done}/{self.total_pieces}]" , 
-                                                            speed=self._speed, received_fraction=received_fraction))
+                app_queue.add_progress_event(
+                    progress,
+                    piece=f"[{self._pieces_done}/{self.total_pieces}]",
+                    speed=self._speed,
+                    received_fraction=received_fraction,
+                )
             else:
                 # fall back to piece-based progress
                 progress = min(1.0, float(self._pieces_done) / max(1, self.total_pieces))
-                app_queue.add_event(lambda: app.set_process(progress, piece=f"[{self._pieces_done}/{self.total_pieces}]"))
+                app_queue.add_progress_event(progress, piece=f"[{self._pieces_done}/{self.total_pieces}]")
 
         def format_byte(self, bytes):
             # Simple function to format bytes into a human-readable string
