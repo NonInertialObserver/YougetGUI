@@ -19,7 +19,10 @@ class MainWindow(Tk):
         self.title("You-Get GUI")
         self.geometry("500x280")
         self.resizable(False, False)
-        self.iconbitmap("assets/icon.ico")
+        # if platform.system() == "Windows":
+        #     self.iconbitmap("assets/icon.ico")
+        # else:
+        self.iconphoto(True, PhotoImage(file="assets/icon.png"))
         self.settings_window = None
         self.about_window = None
         style.init_styles(self)

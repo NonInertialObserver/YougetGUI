@@ -21,7 +21,7 @@ class SettingsWindow(Toplevel):
         super().__init__(master)
         self.title(I18n().get("settings_window.title"))
         self.geometry("520x380")
-        self.iconbitmap("assets/icon.ico")
+        # self.iconbitmap("assets/icon.ico")
         self.resizable(False, False)
         self.transient(master)
         self.protocol("WM_DELETE_WINDOW", self.withdraw)
