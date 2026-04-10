@@ -98,7 +98,11 @@
         "download_log_window": "下载日志窗口",
         "download_log": "下载日志",
         "download_log_clean": "清空日志内容",
-        "download_hint": ""
+        "download_hint": "",
+        "cookie": "Cookies",
+        "cookie_info": "如果需要使用cookie, 请将cookie保存为文本文件(.txt)并选择该文件。",
+        "enable_cookies": "启用Cookies",
+        "cookies_file": "Cookies文件"
     },
     "about_window": {
         "title": "关于"

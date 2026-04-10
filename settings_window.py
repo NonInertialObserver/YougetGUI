@@ -218,41 +218,33 @@ class SettingsWindow(Toplevel):
 
         self.notebook.add(proxy_frame, text=I18n().get("settings_window.proxy_tab") if I18n().get("settings_window.proxy_tab") else "Proxy")
 
-        # --- 批量页 ---
-        # batch_frame = Frame(self)
-        # self.batch_power = widgets.CheckbtnWidget(batch_frame, Entry,
-        #                                           check_text=I18n().get("settings_window.batch_download_power"),
-        #                                           widget_width=40)
-        # self.batch_power.picked.set(False)
-        # self.batch_power.pack(side=TOP, fill=X, expand=True, pady=2)
+        # --- cookie页 ---
+        cookie_frame = Frame(self)
+        self.cookie_info = Label(cookie_frame, text=I18n().get("settings_window.cookie_info"))
+        self.cookie_info.pack(side=TOP, fill=X, pady=2)
+        self.enable_cookies_var = BooleanVar(value=False)
+        self.enable_cookies_cb = Checkbutton(cookie_frame, text=I18n().get("settings_window.enable_cookies"), variable=self.enable_cookies_var)
+        self.enable_cookies_cb.pack(side=TOP, fill=X, expand=False, pady=2)
+        self.cookies_file_widget = widgets.LabelWidget(cookie_frame, widgets.FileChooser,
+                                                       label_text=I18n().get("settings_window.cookies_file"),
+                                                       subwidget_kwargs={
+                                                              "choose_type": "file",
+                                                                "file_type": [("Text files", "*.txt"), ("All files", "*.*")],
+                                                         })
+        self.cookies_file_widget.pack(side=TOP, fill=X, expand=False, pady=2)
+        self.notebook.add(cookie_frame, text=I18n().get("settings_window.cookie"))
 
-        # self.batch_parallel = widgets.CheckbtnWidget(batch_frame, Entry,
-        #                                              check_text=I18n().get("settings_window.batch_download_parallel"),
-        #                                              widget_width=40)
-        # self.batch_parallel.picked.set(True)
-        # self.batch_parallel.pack(side=TOP, fill=X, expand=True, pady=2)
+        
 
-        # self.batch_urls = widgets.LabelWidget(batch_frame, Entry,
-        #                                       label_text=I18n().get("settings_window.batch_download_urls"),
-        #                                       widget_width=60)
-        # self.batch_urls.pack(side=TOP, fill=X, expand=True, pady=2)
-
-        # self.notebook.add(batch_frame, text=I18n().get("settings_window.batch_tab") if I18n().get("settings_window.batch_tab") else "Batch")
-
-        # # --- 通知页 ---
-        # notify_frame = Frame(self)
-        # # 使用普通的 Checkbutton（也可替换为 widgets.CheckbtnWidget）
-        # self.notifications_var = BooleanVar(value=True)
-        # self.notifications_cb = Checkbutton(notify_frame, text=I18n().get("settings_window.notifications"),
-        #                                     variable=self.notifications_var)
-        # self.notifications_cb.pack(anchor=W, pady=6)
-
-        # # 声音开关示例
-        # self.sound_var = BooleanVar(value=False)
-        # self.sound_cb = Checkbutton(notify_frame, text=I18n().get("settings_window.sound"), variable=self.sound_var)
-        # self.sound_cb.pack(anchor=W, pady=2)
-
-        # self.notebook.add(notify_frame, text=I18n().get("settings_window.notifications_tab"))
+        def _set_cookie_controls():
+            enabled = bool(self.enable_cookies_var.get())
+            try:
+                self.cookies_file_widget.subwidget.entry.config(state='normal' if enabled else 'disabled')
+                self.cookies_file_widget.subwidget.button.config(state='normal' if enabled else 'disabled')
+            except Exception:
+                logging.warning("Failed to set cookie controls state", exc_info=True)
+        _trace_var(self.enable_cookies_var, _set_cookie_controls)
+        _set_cookie_controls()
 
         # 底部按钮行：保存 / 关闭
         btn_frame = Frame(self)
@@ -323,15 +315,10 @@ class SettingsWindow(Toplevel):
             "proxy_login_value": self.proxy_login.value.get() if self.proxy_login.picked.get() else "",
         }
 
-        # 批量选项
-        # batch_opts = {}
-        # if hasattr(self, 'batch_power') and hasattr(self, 'batch_parallel') and hasattr(self, 'batch_urls'):
-        #     batch_opts = {
-        #         "batch_power": bool(self.batch_power.picked.get()),
-        #         "parallel": bool(self.batch_parallel.picked.get()),
-        #         "urls": self.batch_urls.value.get(),
-        #     }
-
+        cookie_opts = {
+            "enable_cookies": bool(self.enable_cookies_var.get()),
+            "cookies_file": self.cookies_file_widget.value.get() if self.enable_cookies_var.get() else "",
+        }
         with open("config.json", "w") as f:
             json.dump({
                 "download_dir": download_dir,
@@ -339,7 +326,7 @@ class SettingsWindow(Toplevel):
                 # "theme": theme,
                 "download_options": download_opts,
                 "proxy_options": proxy_opts,
-                # "batch_options": batch_opts,
+                "cookie_options": cookie_opts,
             }, f, indent=4)
         self.close_window()
 
@@ -374,6 +361,11 @@ class SettingsWindow(Toplevel):
                     self.proxy_host.value.set(proxy_opts.get("proxy_host", ""))
                     self.proxy_login.picked.set(proxy_opts.get("proxy_login_power", False))
                     self.proxy_login.value.set(proxy_opts.get("proxy_login_value", ""))
+                # 加载cookie选项
+                cookie_opts = config.get("cookie_options", {})
+                if cookie_opts:
+                    self.enable_cookies_var.set(cookie_opts.get("enable_cookies", False))
+                    self.cookies_file_widget.value.set(cookie_opts.get("cookies_file", ""))
         except Exception:
             logging.info("Failed to load settings, using defaults", exc_info=True)
 

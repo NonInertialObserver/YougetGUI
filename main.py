@@ -1,4 +1,19 @@
 # encoding = utf-8
+#     Copyright (C) 2026  NonInertiaObserver
+
+#     This program is free software: you can redistribute it and/or modify
+#     it under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+
+#     This program is distributed in the hope that it will be useful,
+#     but WITHOUT ANY WARRANTY; without even the implied warranty of
+#     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#     GNU General Public License for more details.
+
+#     You should have received a copy of the GNU General Public License
+#     along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
 import threading
 import time
 import logging
@@ -7,6 +22,7 @@ import socket
 import re
 import sys
 import os
+import locale
 from pathlib import Path
 from urllib import error as urllib_error
 from tkinter.messagebox import showerror
@@ -184,7 +200,7 @@ LOG_FILE_PATH = setup_logging()
 
 DEFAULT_CONFIG = {
     "download_dir": str(multiplatform.get_default_download_dir()),
-    "language": "zh_CN",
+    "language": locale.getlocale()[0] if locale.getlocale()[0] else "en_US",
     "download_options": {
         "download_captions": True,
         "merge_video_parts": True,
@@ -204,6 +220,10 @@ DEFAULT_CONFIG = {
         "proxy_host": "",
         "proxy_login_power": False,
         "proxy_login_value": "",
+    },
+    "cookie_options": {
+        "enable_cookies": False,
+        "cookies_file": "",
     },
 }
 
@@ -242,6 +262,7 @@ def normalize_config(raw_config: dict) -> dict:
         "language": DEFAULT_CONFIG["language"],
         "download_options": dict(DEFAULT_CONFIG["download_options"]),
         "proxy_options": dict(DEFAULT_CONFIG["proxy_options"]),
+        "cookie_options": dict(DEFAULT_CONFIG["cookie_options"]),
     }
     if not isinstance(raw_config, dict):
         return config
@@ -262,6 +283,12 @@ def normalize_config(raw_config: dict) -> dict:
         for key in config["proxy_options"].keys():
             if key in raw_proxy_options:
                 config["proxy_options"][key] = raw_proxy_options[key]
+
+    raw_cookie_options = raw_config.get("cookie_options", {})
+    if isinstance(raw_cookie_options, dict):
+        for key in config["cookie_options"].keys():
+            if key in raw_cookie_options:
+                config["cookie_options"][key] = raw_cookie_options[key]
 
     return config
 
@@ -328,28 +355,37 @@ def apply_common_settings(config: dict):
         common.extractor_proxy = None
         if hasattr(common, "set_http_proxy"):
             common.set_http_proxy("")
-        return
+    else:
+        proxy_type = str(proxy_opts.get("proxy_type", "Socks5"))
+        login_power = bool(proxy_opts.get("proxy_login_power", False))
+        login_value = str(proxy_opts.get("proxy_login_value", "") or "").strip()
+        use_socks = proxy_type.lower().startswith("socks")
 
-    proxy_type = str(proxy_opts.get("proxy_type", "Socks5"))
-    login_power = bool(proxy_opts.get("proxy_login_power", False))
-    login_value = str(proxy_opts.get("proxy_login_value", "") or "").strip()
-    use_socks = proxy_type.lower().startswith("socks")
+        fallback_scheme = "socks5" if use_socks else "http"
+        scheme, proxy_auth_host = normalize_proxy_endpoint(proxy_host, fallback_scheme)
+        if login_power and login_value and "@" not in proxy_auth_host:
+            proxy_auth_host = f"{login_value}@{proxy_auth_host}"
 
-    fallback_scheme = "socks5" if use_socks else "http"
-    scheme, proxy_auth_host = normalize_proxy_endpoint(proxy_host, fallback_scheme)
-    if login_power and login_value and "@" not in proxy_auth_host:
-        proxy_auth_host = f"{login_value}@{proxy_auth_host}"
+        use_socks = scheme.startswith("socks")
+        common.extractor_proxy = f"{scheme}://{proxy_auth_host}"
 
-    use_socks = scheme.startswith("socks")
-    common.extractor_proxy = f"{scheme}://{proxy_auth_host}"
+        try:
+            if use_socks and hasattr(common, "set_socks_proxy"):
+                common.set_socks_proxy(proxy_auth_host)
+            elif hasattr(common, "set_http_proxy"):
+                common.set_http_proxy(proxy_auth_host)
+        except Exception:
+            logging.exception("Failed to apply proxy settings to you_get.common")
 
-    try:
-        if use_socks and hasattr(common, "set_socks_proxy"):
-            common.set_socks_proxy(proxy_auth_host)
-        elif hasattr(common, "set_http_proxy"):
-            common.set_http_proxy(proxy_auth_host)
-    except Exception:
-        logging.exception("Failed to apply proxy settings to you_get.common")
+    # use common.load_cookies()
+    if hasattr(common, "load_cookies"):
+        try:
+            if bool(config.get("cookie_options", {}).get("enable_cookies", False)):
+                cookies_file = str(config.get("cookie_options", {}).get("cookies_file", "") or "").strip()
+                if cookies_file:
+                    common.load_cookies(cookies_file)
+        except Exception:
+            logging.exception("Failed to load cookies from settings")
 
     if dl_opts.get("debug"):
         logging.getLogger().setLevel(logging.DEBUG)

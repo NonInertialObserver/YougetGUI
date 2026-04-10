@@ -10,8 +10,6 @@ import widgets
 import settings_window
 import about_window
 import style
-def empty_function():
-    raise NotImplementedError("The function is not implemented yet.")
 
 class MainWindow(Tk):
     def __init__(self):
